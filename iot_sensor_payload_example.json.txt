@@ -1,0 +1,119 @@
+{
+  "schema_version": "1.0",
+  "batch_id": "sim-batch-0001",
+  "source": "iot-simulator",
+  "generated_at": "2026-10-19T13:15:00Z",
+  "record_count": 10,
+  "records": [
+    {
+      "message_id": "sim-device-001-000001",
+      "device_id": "sim-device-001",
+      "sequence_number": 1,
+      "timestamp": "2026-10-19T13:15:00Z",
+      "readings": {
+        "temperature_c": 22.4,
+        "humidity_percent": 46.2,
+        "pressure_hpa": 1013.2
+      }
+    },he
+    {
+      "message_id": "sim-device-001-000002",
+      "device_id": "sim-device-001",
+      "sequence_number": 2,
+      "timestamp": "2026-10-19T13:15:01Z",
+      "readings": {
+        "temperature_c": 22.5,
+        "humidity_percent": 46.1,
+        "pressure_hpa": 1013.1
+      }
+    },
+    {
+      "message_id": "sim-device-001-000003",
+      "device_id": "sim-device-001",
+      "sequence_number": 3,
+      "timestamp": "2026-10-19T13:15:02Z",
+      "readings": {
+        "temperature_c": 22.5,
+        "humidity_percent": 46.3,
+        "pressure_hpa": 1013.2
+      }
+    },
+    {
+      "message_id": "sim-device-001-000004",
+      "device_id": "sim-device-001",
+      "sequence_number": 4,
+      "timestamp": "2026-10-19T13:15:03Z",
+      "readings": {
+        "temperature_c": 22.6,
+        "humidity_percent": 46.0,
+        "pressure_hpa": 1013.0
+      }
+    },
+    {
+      "message_id": "sim-device-001-000005",
+      "device_id": "sim-device-001",
+      "sequence_number": 5,
+      "timestamp": "2026-10-19T13:15:04Z",
+      "readings": {
+        "temperature_c": 22.7,
+        "humidity_percent": 45.9,
+        "pressure_hpa": 1013.1
+      }
+    },
+    {
+      "message_id": "sim-device-001-000006",
+      "device_id": "sim-device-001",
+      "sequence_number": 6,
+      "timestamp": "2026-10-19T13:15:05Z",
+      "readings": {
+        "temperature_c": 22.6,
+        "humidity_percent": 46.1,
+        "pressure_hpa": 1013.2
+      }
+    },
+    {
+      "message_id": "sim-device-001-000007",
+      "device_id": "sim-device-001",
+      "sequence_number": 7,
+      "timestamp": "2026-10-19T13:15:06Z",
+      "readings": {
+        "temperature_c": 22.8,
+        "humidity_percent": 45.8,
+        "pressure_hpa": 1013.0
+      }
+    },
+    {
+      "message_id": "sim-device-001-000008",
+      "device_id": "sim-device-001",
+      "sequence_number": 8,
+      "timestamp": "2026-10-19T13:15:07Z",
+      "readings": {
+        "temperature_c": 22.7,
+        "humidity_percent": 46.0,
+        "pressure_hpa": 1012.9
+      }
+    },
+    {
+      "message_id": "sim-device-001-000009",
+      "device_id": "sim-device-001",
+      "sequence_number": 9,
+      "timestamp": "2026-10-19T13:15:08Z",
+      "readings": {
+        "temperature_c": 22.9,
+        "humidity_percent": 45.7,
+        "pressure_hpa": 1013.0
+      }
+    },
+    {
+      "message_id": "sim-device-001-000010",
+      "device_id": "sim-device-001",
+      "sequence_number": 10,
+      "timestamp": "2026-10-19T13:15:09Z",
+      "readings": {
+        "temperature_c": 22.8,
+        "humidity_percent": 45.9,
+        "pressure_hpa": 1013.1
+      }
+    }
+  ]
+}
