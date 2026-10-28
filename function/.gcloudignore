@@ -1,0 +1,3 @@
+# Files left out when deploying the function with gcloud
+.gcloudignore
+__pycache__/
