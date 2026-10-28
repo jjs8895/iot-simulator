@@ -8,6 +8,7 @@
 
 from device import Device
 from payload import Payload
+from client import Client
 
 from pathlib import Path
 import json
@@ -17,13 +18,13 @@ import argparse
 
 ###################################
 # function: get_configs()
-# task: read simulation configurations from config.json
-# return: an dictionary of configurations 
+# task: read IaaS and FaaS endpoints from config.json
+# return: an dictionary of both endpoints
 ###################################
-def get_configs():
+def get_endpoints():
     with open("config.json", "r") as file:
-        config = json.load(file)
-    return config
+        endpoints = json.load(file)
+    return endpoints
 
 def get_cmd_configs():
     parser = argparse.ArgumentParser(description="IoT Simulation Configurations")
@@ -38,6 +39,10 @@ def get_cmd_configs():
 
     return parser.parse_args()
 
+def transmit_batch(client, payload):
+    data = payload.format_payload()
+    response = client.send_payload(data)
+    print(f"Batch {payload.batch_id} sent. "f"HTTP status: {response.status_code}")
 
 ######################################################################
 # function: start_simulation_steady(device_count, sim_duration)
@@ -45,25 +50,26 @@ def get_cmd_configs():
 #       number of sensor data generated per simulation is not set
 # return: null 
 ######################################################################
-def start_simulation_steady(device_count, sim_duration):
+def start_simulation_steady(device_count, sim_duration, client):
+    batch_number = 1
+    
     devices = [Device(f"sim-device-{i + 1:03d}") for i in range(device_count)]
-    payload = Payload(batch_id="sim-batch-0001", source="iot-simulator")
+    payload = Payload(batch_id=f"sim-batch-{batch_number:06d}", source="iot-simulator")
+
+    records = []
 
     start_time = time.perf_counter()
     while(time.perf_counter() - start_time < sim_duration):
         for device in devices:
             record = device.generate_record()
             payload.add_record(record)
+            records.append(record)
+        transmit_batch(client, payload)
+        batch_number += 1
+        payload = Payload(batch_id=f"sim-batch-{batch_number:06d}", source="iot-simulator")
         time.sleep(random.uniform(0.1, 2))
 
-    #implement transmission
-    
-    output = payload.format_payload()
-    output_path = Path(__file__).resolve().parent.parent / "data" / "output_steady.json"
-    output_path.parent.mkdir(parents=True, exist_ok=True)
-
-    with output_path.open("w", encoding="utf-8") as file:
-        json.dump(output, file, indent=4)
+    save_output(records, "output_steady.json")
 
 ######################################################################
 # function: start_simulation_burst(device_count, sim_duration, burst_interval, burst_duration)
@@ -71,9 +77,13 @@ def start_simulation_steady(device_count, sim_duration):
 #       and burst duration are configurable. Number of sensor data generated per simulation is not set
 # return: null 
 ######################################################################
-def start_simulation_burst(device_count, sim_duration, burst_interval, burst_duration):
+def start_simulation_burst(device_count, sim_duration, burst_interval, burst_duration, client):
+    batch_number = 1
+    
     devices = [Device(f"sim-device-{i + 1:03d}") for i in range(device_count)]
-    payload = Payload(batch_id="sim-batch-0001", source="iot-simulator")
+    payload = Payload(batch_id=f"sim-batch-{batch_number:06d}", source="iot-simulator")
+
+    records = []
 
     start_time = time.perf_counter()
     while(time.perf_counter() - start_time < sim_duration):
@@ -82,20 +92,17 @@ def start_simulation_burst(device_count, sim_duration, burst_interval, burst_dur
             for device in devices:
                 record = device.generate_record()
                 payload.add_record(record)
+                records.append(record)
+            transmit_batch(client, payload)
+            batch_number += 1
+            payload = Payload(batch_id=f"sim-batch-{batch_number:06d}", source="iot-simulator")
             time.sleep(random.uniform(0.1, 2))
         next_burst_time = burst_start_time + burst_interval
         remaining_time = next_burst_time - time.perf_counter()
         if(remaining_time > 0):
             time.sleep(remaining_time)
-
-    # implement transmission
-
-    output = payload.format_payload()
-    output_path = Path(__file__).resolve().parent.parent / "data" / "output_burst.json"
-    output_path.parent.mkdir(parents=True, exist_ok=True)
-
-    with output_path.open("w", encoding="utf-8") as file:
-        json.dump(output, file, indent=4)
+    
+    save_output(records, "output_burst.json")
 
 ######################################################################
 # function: start_simulation_idle(device_count, sim_duration, idle_duration)
@@ -103,9 +110,13 @@ def start_simulation_burst(device_count, sim_duration, burst_interval, burst_dur
 #       are configurable. Number of sensor data generated per simulation is not set
 # return: null 
 ######################################################################
-def start_simulation_idle(device_count, sim_duration, idle_duration):
+def start_simulation_idle(device_count, sim_duration, idle_duration, client):
+    batch_number = 1
+
     devices = [Device(f"sim-device-{i + 1:03d}") for i in range(device_count)]
-    payload = Payload(batch_id="sim-batch-0001", source="iot-simulator")
+    payload = Payload(batch_id=f"sim-batch-{batch_number:06d}", source="iot-simulator")
+
+    records = []
 
     start_time = time.perf_counter()
     idle_start_time = random.uniform(0, sim_duration - idle_duration)
@@ -115,41 +126,50 @@ def start_simulation_idle(device_count, sim_duration, idle_duration):
             for device in devices:
                 record = device.generate_record()
                 payload.add_record(record)
+                records.append(record)
+            transmit_batch(client, payload)
+            batch_number += 1
+            payload = Payload(batch_id=f"sim-batch-{batch_number:06d}", source="iot-simulator")
             time.sleep(random.uniform(0.1, 2))
         else:
             remaining_idle = end_idle - (time.perf_counter() - start_time)
             time.sleep(remaining_idle)
 
-    # implement transmission
+    save_output(records, "output_burst.json")
 
-    output = payload.format_payload()
-    output_path = Path(__file__).resolve().parent.parent / "data" / "output_idle.json"
+def save_output(records, filename):
+    archive = Payload(batch_id="sim-local-archive", source="iot-simulator")
+
+    for record in records:
+        archive.add_record(record)
+
+    output = archive.format_payload()
+    output_path = ( Path(__file__).resolve().parent.parent / "data" / filename)
     output_path.parent.mkdir(parents=True, exist_ok=True)
 
     with output_path.open("w", encoding="utf-8") as file:
         json.dump(output, file, indent=4)
 
+
 def main():
-    # config = get_configs()
-    # device_count = config["device_count"]
-    # sim_duration = config["simulation_duration_seconds"]
-    # burst_interval = config["burst_interval_seconds"]
-    # burst_duration = config["burst_duration_seconds"]
-    # idle_duration = config["idle_duration_seconds"]
+
+    endpoint = get_endpoints()
 
     configs = get_cmd_configs()
     device_count = configs.device_count
     sim_duration = configs.simulation_duration_seconds
-    deployment = configs.deployment
+    deployment = args.deployment or config.get("deployment", "IaaS")
+    endpoint = config["endpoints"][deployment]
+    client = Client(endpoint)
     traffic_pattern = configs.traffic_pattern
     burst_interval = configs.burst_interval_seconds
     burst_duration = configs.burst_duration_seconds
     idle_duration = configs.idle_duration_seconds
 
     if(traffic_pattern == "steady"):
-        start_simulation_steady(device_count, sim_duration)
+        start_simulation_steady(device_count, sim_duration, client)
     elif(traffic_pattern == "burst"):
-        start_simulation_burst(device_count, sim_duration, burst_interval, burst_duration)
+        start_simulation_burst(device_count, sim_duration, burst_interval, burst_duration, client)
     elif(traffic_pattern == "idle"):
-        start_simulation_idle(device_count, sim_duration, idle_duration)
+        start_simulation_idle(device_count, sim_duration, idle_duration, client)
 main()

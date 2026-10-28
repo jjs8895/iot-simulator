@@ -1,9 +1,6 @@
 {
-  "deployment": "IaaS",
-  "device_count": 10,
-  "traffic_pattern": "steady",
-  "simulation_duration_seconds": 60,
-  "burst_interval_seconds": 15,
-  "burst_duration_seconds": 5,
-  "idle_duration_seconds": 25
+    "endpoints": {
+        "IaaS": "http://YOUR-IAAS-ENDPOINT",
+        "FaaS": "https://us-east1-cloud789-kyle-job-project.cloudfunctions.net/faas-deployment"
+    }
 }
