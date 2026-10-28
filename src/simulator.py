@@ -88,7 +88,7 @@ def start_simulation_burst(device_count, sim_duration, burst_interval, burst_dur
     start_time = time.perf_counter()
     while(time.perf_counter() - start_time < sim_duration):
         burst_start_time = time.perf_counter()
-        while(time.perf_counter() - burst_start_time < burst_duration):
+        while((time.perf_counter() - burst_start_time) < burst_duration):
             for device in devices:
                 record = device.generate_record()
                 payload.add_record(record)
