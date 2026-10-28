@@ -158,8 +158,8 @@ def main():
     configs = get_cmd_configs()
     device_count = configs.device_count
     sim_duration = configs.simulation_duration_seconds
-    deployment = args.deployment or config.get("deployment", "IaaS")
-    endpoint = config["endpoints"][deployment]
+    deployment = configs.deployment or endpoint.get("deployment", "IaaS")
+    endpoint = endpoint["endpoints"][deployment]
     client = Client(endpoint)
     traffic_pattern = configs.traffic_pattern
     burst_interval = configs.burst_interval_seconds
