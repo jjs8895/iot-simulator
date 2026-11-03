@@ -1,6 +1,6 @@
 {
     "endpoints": {
-        "IaaS": "http://YOUR-IAAS-ENDPOINT",
+        "IaaS": "http://10.142.0.3:8080",
         "FaaS": "https://us-east1-cloud789-kyle-job-project.cloudfunctions.net/faas-deployment"
     }
 }
