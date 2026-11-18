@@ -45,8 +45,8 @@ def get_clients(deployment, config):
 #       A failed send is printed and the simulation keeps going
 # return: null
 ###################################
-def transmit(clients, records, batch_number):
-    batch = Payload(batch_id=f"sim-batch-{batch_number:04d}", source="iot-simulator")
+def transmit(clients, records, batch_number, sim_type, burst_dur, burst_int, idle_dur):
+    batch = Payload(batch_id=f"sim-batch-{batch_number:04d}", source="iot-simulator", sim_type=sim_type, burst_dur=burst_dur, burst_int=burst_int, idle_dur=idle_dur)
     for record in records:
         batch.add_record(record)
     output = batch.format_payload()
@@ -85,7 +85,7 @@ def get_cmd_configs():
 ######################################################################
 def start_simulation_steady(device_count, sim_duration, clients):
     devices = [Device(f"sim-device-{i + 1:03d}") for i in range(device_count)]
-    payload = Payload(batch_id="sim-batch-0001", source="iot-simulator")
+    payload = Payload(batch_id="sim-batch-0001", source="iot-simulator", sim_type="steady", burst_dur="N/A", burst_int="N/A", idle_dur="N/A")
     batch_number = 0
 
     start_time = time.perf_counter()
@@ -96,7 +96,7 @@ def start_simulation_steady(device_count, sim_duration, clients):
             payload.add_record(record)
             records.append(record)
         batch_number += 1
-        transmit(clients, records, batch_number)
+        transmit(clients, records, batch_number, "steady", "N/A", "N/A", "N/A")
         time.sleep(random.uniform(0.1, 2))
 
     output = payload.format_payload()
@@ -114,7 +114,7 @@ def start_simulation_steady(device_count, sim_duration, clients):
 ######################################################################
 def start_simulation_burst(device_count, sim_duration, burst_interval, burst_duration, clients):
     devices = [Device(f"sim-device-{i + 1:03d}") for i in range(device_count)]
-    payload = Payload(batch_id="sim-batch-0001", source="iot-simulator")
+    payload = Payload(batch_id="sim-batch-0001", source="iot-simulator", sim_type="burst", burst_dur=f"{burst_duration}", burst_int=f"{burst_interval}", idle_dur="N/A")
     batch_number = 0
 
     start_time = time.perf_counter()
@@ -127,7 +127,7 @@ def start_simulation_burst(device_count, sim_duration, burst_interval, burst_dur
                 payload.add_record(record)
                 records.append(record)
             batch_number += 1
-            transmit(clients, records, batch_number)
+            transmit(clients, records, batch_number, "burst", f"{burst_duration}", f"{burst_interval}", "N/A")
             time.sleep(random.uniform(0.1, 2))
         next_burst_time = burst_start_time + burst_interval
         remaining_time = next_burst_time - time.perf_counter()
@@ -149,7 +149,7 @@ def start_simulation_burst(device_count, sim_duration, burst_interval, burst_dur
 ######################################################################
 def start_simulation_idle(device_count, sim_duration, idle_duration, clients):
     devices = [Device(f"sim-device-{i + 1:03d}") for i in range(device_count)]
-    payload = Payload(batch_id="sim-batch-0001", source="iot-simulator")
+    payload = Payload(batch_id="sim-batch-0001", source="iot-simulator", sim_type="idle", burst_dur="N/A", burst_int="N/A", idle_dur=f"{idle_duration}")
     batch_number = 0
 
     start_time = time.perf_counter()
@@ -163,7 +163,7 @@ def start_simulation_idle(device_count, sim_duration, idle_duration, clients):
                 payload.add_record(record)
                 records.append(record)
             batch_number += 1
-            transmit(clients, records, batch_number)
+            transmit(clients, records, batch_number, "idle", "N/A", "N/A", f"{idle_duration}")
             time.sleep(random.uniform(0.1, 2))
         else:
             remaining_idle = end_idle - (time.perf_counter() - start_time)
@@ -196,6 +196,7 @@ def main():
     # -d on the command line wins; otherwise use "deployment" from config.json
     config = get_configs()
     clients = get_clients(deployment or config["deployment"], config)
+    # clients = None
 
     if(traffic_pattern == "steady"):
         start_simulation_steady(device_count, sim_duration, clients)

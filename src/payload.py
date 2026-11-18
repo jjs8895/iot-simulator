@@ -26,11 +26,15 @@ class Record:
         }
 
 class Payload:
-    def __init__(self, batch_id, source):
+    def __init__(self, batch_id, source, sim_type, burst_dur, burst_int, idle_dur):
         self.schema_version = "1.0"
         self.batch_id = batch_id
         self.source = source
         self.generated_at = datetime.now(timezone.utc)
+        self.sim_type = sim_type
+        self.burst_dur = burst_dur
+        self.burst_int = burst_int
+        self.idle_dur = idle_dur
         self.records = []
 
     def add_record(self, record): 
@@ -43,6 +47,10 @@ class Payload:
             "source": self.source,
             "generated_at": format_timestamp(self.generated_at),
             "record_count": len(self.records),
+            "simulation_type": self.sim_type,
+            "burst_duration": self.burst_dur,
+            "burst_interval": self.burst_int,
+            "idle_duration": self.idle_dur,
             "records": [
                 record.format_record() for record in self.records
             ],
