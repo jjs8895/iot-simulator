@@ -37,7 +37,7 @@ def get_configs():
 ###################################
 def get_clients(deployment, config):
     targets = ["IaaS", "FaaS"] if deployment == "both" else [deployment]
-    return {target: Client(config[f"{target.lower()}_url"]) for target in targets}
+    return {target: Client(config["endpoints"][target]) for target in targets}
 
 ###################################
 # function: transmit(clients, records, batch_number)
