@@ -1,9 +1,9 @@
 #########################################################
-# File: device.py
+# File: interpreter.py
 # Author: Kyle Colsten
 # Date: 10/26/2026
 #
-# Description: Generates devices
+# Description: Validates simulator payloads and inserts them into MySQL
 #########################################################
 import argparse
 import getpass
@@ -23,9 +23,61 @@ VALID_RANGES = {
 
 INSERT_SQL = (
     "INSERT INTO sensor_readings "
-    "(message_id, device_id, sequence_number, recorded_at, temperature_c, humidity_percent, pressure_hpa) "
-    "VALUES (%s, %s, %s, %s, %s, %s, %s)"
+    "(message_id, device_id, sequence_number, recorded_at, temperature_c, humidity_percent, pressure_hpa, "
+    "simulation_type, burst_duration, burst_interval, idle_duration) "
+    "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)"
 )
+
+SIMULATION_TYPES = ("steady", "burst", "idle")
+
+# Values the simulator sends for a setting that doesn't apply to the run (e.g. idle_duration in a burst run)
+NOT_APPLICABLE = ("", "n/a", "none", "null")
+
+
+###################################
+# function: parse_duration(name, value)
+# task: turn a simulation setting in seconds ("15", 15, or "N/A") into an int for MySQL
+# return: an int number of seconds, or None when the setting doesn't apply; raises ValueError if invalid
+###################################
+def parse_duration(name, value):
+    if value is None or (isinstance(value, str) and value.strip().lower() in NOT_APPLICABLE):
+        return None
+    if isinstance(value, bool):
+        raise ValueError(f"{name}={value!r} is not a number of seconds")
+    try:
+        seconds = int(value.strip()) if isinstance(value, str) else int(value)
+    except (TypeError, ValueError):
+        raise ValueError(f"{name}={value!r} is not a number of seconds")
+    if isinstance(value, float) and value != seconds:
+        raise ValueError(f"{name}={value!r} is not a whole number of seconds")
+    if seconds < 0:
+        raise ValueError(f"{name}={value!r} is negative")
+    return seconds
+
+
+###################################
+# function: parse_simulation_settings(payload)
+# task: read the batch-level simulation settings (simulation_type, burst_duration, burst_interval,
+#       idle_duration) that apply to every record in the payload. Missing settings are stored as NULL,
+#       so older payloads and hand-made test records still insert
+# return: a tuple of column values matching the last four columns of INSERT_SQL; raises ValueError if invalid
+###################################
+def parse_simulation_settings(payload):
+    if not isinstance(payload, dict):
+        return (None, None, None, None)
+
+    simulation_type = payload.get("simulation_type")
+    if simulation_type is not None:
+        if not isinstance(simulation_type, str) or simulation_type.strip().lower() not in SIMULATION_TYPES:
+            raise ValueError(f"simulation_type={simulation_type!r} is not one of {', '.join(SIMULATION_TYPES)}")
+        simulation_type = simulation_type.strip().lower()
+
+    return (
+        simulation_type,
+        parse_duration("burst_duration", payload.get("burst_duration")),
+        parse_duration("burst_interval", payload.get("burst_interval")),
+        parse_duration("idle_duration", payload.get("idle_duration")),
+    )
 
 
 ###################################
@@ -81,7 +133,8 @@ def validate_record(record):
 ###################################
 # function: parse_message(messageJson)
 # task: parse a simulator payload ({"records": [...]}), a list of records, or a single record,
-#       and split the records into valid and rejected
+#       and split the records into valid and rejected. The payload's simulation settings are
+#       added to every valid row. Invalid settings reject the whole payload (ValueError)
 # return: (rows ready for INSERT_SQL, list of (message_id, reason) for rejected records)
 ###################################
 def parse_message(messageJson):
@@ -92,10 +145,13 @@ def parse_message(messageJson):
 
     if isinstance(payload, dict) and "records" in payload:
         records = payload["records"]
+        settings = parse_simulation_settings(payload)
     elif isinstance(payload, list):
         records = payload
+        settings = (None, None, None, None)
     else:
         records = [payload]
+        settings = (None, None, None, None)
 
     if not isinstance(records, list):
         raise ValueError("records is not a list")
@@ -104,7 +160,7 @@ def parse_message(messageJson):
     rejected = []
     for index, record in enumerate(records):
         try:
-            rows.append(validate_record(record))
+            rows.append(validate_record(record) + settings)
         except ValueError as error:
             message_id = record.get("message_id") if isinstance(record, dict) else None
             rejected.append((message_id or f"record #{index}", str(error)))
