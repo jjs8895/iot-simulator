@@ -24,14 +24,35 @@ VALID_RANGES = {
 INSERT_SQL = (
     "INSERT INTO sensor_readings "
     "(message_id, device_id, sequence_number, recorded_at, temperature_c, humidity_percent, pressure_hpa, "
-    "simulation_type, burst_duration, burst_interval, idle_duration) "
-    "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)"
+    "simulation_type, burst_duration, burst_interval, idle_duration, deployment) "
+    "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)"
 )
 
 SIMULATION_TYPES = ("steady", "burst", "idle")
 
+DEPLOYMENTS = ("IaaS", "FaaS")
+
 # Values the simulator sends for a setting that doesn't apply to the run (e.g. idle_duration in a burst run)
 NOT_APPLICABLE = ("", "n/a", "none", "null")
+
+
+###################################
+# function: get_deployment()
+# task: work out which deployment this code is running in. Uses the DEPLOYMENT environment variable
+#       (IaaS or FaaS) if it is set. Otherwise it is FaaS when K_SERVICE is set, which Cloud Run does
+#       automatically for every function
+# return: "IaaS", "FaaS", or None if it can't tell; raises ValueError if DEPLOYMENT isn't one of those
+###################################
+def get_deployment():
+    value = os.environ.get("DEPLOYMENT", "").strip()
+    if value:
+        for deployment in DEPLOYMENTS:
+            if value.lower() == deployment.lower():
+                return deployment
+        raise ValueError(f"DEPLOYMENT={value!r} is not one of {', '.join(DEPLOYMENTS)}")
+    if os.environ.get("K_SERVICE"):
+        return "FaaS"
+    return None
 
 
 ###################################
@@ -60,7 +81,7 @@ def parse_duration(name, value):
 # task: read the batch-level simulation settings (simulation_type, burst_duration, burst_interval,
 #       idle_duration) that apply to every record in the payload. Missing settings are stored as NULL,
 #       so older payloads and hand-made test records still insert
-# return: a tuple of column values matching the last four columns of INSERT_SQL; raises ValueError if invalid
+# return: a tuple of the four settings columns of INSERT_SQL, in order; raises ValueError if invalid
 ###################################
 def parse_simulation_settings(payload):
     if not isinstance(payload, dict):
@@ -94,7 +115,7 @@ def parse_timestamp(value):
 ###################################
 # function: validate_record(record)
 # task: check that a record has every field and that every reading is within VALID_RANGES
-# return: a tuple of column values matching INSERT_SQL, or raises ValueError with the reason
+# return: a tuple of the record's columns of INSERT_SQL, in order, or raises ValueError with the reason
 ###################################
 def validate_record(record):
     if not isinstance(record, dict):
@@ -135,7 +156,7 @@ def validate_record(record):
 # task: parse a simulator payload ({"records": [...]}), a list of records, or a single record,
 #       and split the records into valid and rejected. The payload's simulation settings are
 #       added to every valid row. Invalid settings reject the whole payload (ValueError)
-# return: (rows ready for INSERT_SQL, list of (message_id, reason) for rejected records)
+# return: (rows ready for insert_rows, list of (message_id, reason) for rejected records)
 ###################################
 def parse_message(messageJson):
     if isinstance(messageJson, (str, bytes)):
@@ -192,13 +213,14 @@ def connect(password=None):
 
 
 ###################################
-# function: insert_rows(connection, rows)
-# task: insert validated rows into sensor_readings in one transaction
+# function: insert_rows(connection, rows, deployment)
+# task: insert validated rows into sensor_readings in one transaction, labelling each row with the
+#       deployment that received it (IaaS or FaaS)
 # return: number of rows inserted
 ###################################
-def insert_rows(connection, rows):
+def insert_rows(connection, rows, deployment):
     with connection.cursor() as cursor:
-        cursor.executemany(INSERT_SQL, rows)
+        cursor.executemany(INSERT_SQL, [row + (deployment,) for row in rows])
     connection.commit()
     return len(rows)
 
@@ -231,7 +253,7 @@ def main():
 
     connection = connect(password)
     try:
-        inserted = insert_rows(connection, rows)
+        inserted = insert_rows(connection, rows, get_deployment())
     finally:
         connection.close()
     print(f"Inserted {inserted} rows into sensor_readings")
