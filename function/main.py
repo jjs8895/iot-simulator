@@ -2,16 +2,23 @@
 # File: main.py
 # Date: 10/26/2026
 #
-# Description: Cloud Run function (FaaS) entry point. Receives sensor
-#              payloads over HTTP, validates them with interpreter.py,
-#              and inserts the valid records into MySQL
+# Description: Ingest entry point, used by both the Cloud Run function (FaaS)
+#              and the ingest VM (IaaS). Receives sensor payloads over HTTP,
+#              validates them with interpreter.py, and inserts the valid
+#              records into MySQL labelled with the deployment
 #########################################################
 
 import threading
 
 import functions_framework
 
-from interpreter import connect, insert_rows, parse_message
+from interpreter import connect, get_deployment, insert_rows, parse_message
+
+# Saved with every row. Refuse to start without it, so a missing setting can't
+# quietly fill the table with rows that don't say where they came from.
+DEPLOYMENT = get_deployment()
+if DEPLOYMENT is None:
+    raise RuntimeError("Set DEPLOYMENT=IaaS or DEPLOYMENT=FaaS before starting the ingest server")
 
 # Kept between requests so each request doesn't open a new MySQL connection.
 # The lock keeps two requests from using the connection at the same time.
@@ -32,7 +39,7 @@ def store_rows(rows):
                 _connection = connect()
             else:
                 _connection.ping(reconnect=True)
-            return insert_rows(_connection, rows)
+            return insert_rows(_connection, rows, DEPLOYMENT)
         except Exception:
             # Throw the connection away so the next request starts fresh
             if _connection is not None:
@@ -68,6 +75,7 @@ def ingest(request):
         store_rows(rows)
 
     return {
+        "deployment": DEPLOYMENT,
         "inserted": len(rows),
         "rejected": [{"message_id": message_id, "reason": reason} for message_id, reason in rejected],
     }, 200
