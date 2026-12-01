@@ -97,7 +97,7 @@ def start_simulation_steady(device_count, sim_duration, clients):
             records.append(record)
         batch_number += 1
         transmit(clients, records, batch_number, "steady", "N/A", "N/A", "N/A")
-        time.sleep(random.uniform(0.1, 2))
+        time.sleep(random.uniform(2, 5))
 
     output = payload.format_payload()
     output_path = Path(__file__).resolve().parent.parent / "data" / "output_steady.json"
@@ -128,7 +128,7 @@ def start_simulation_burst(device_count, sim_duration, burst_interval, burst_dur
                 records.append(record)
             batch_number += 1
             transmit(clients, records, batch_number, "burst", f"{burst_duration}", f"{burst_interval}", "N/A")
-            time.sleep(random.uniform(0.1, 2))
+            time.sleep(random.uniform(2, 5))
         next_burst_time = burst_start_time + burst_interval
         remaining_time = next_burst_time - time.perf_counter()
         if(remaining_time > 0):
@@ -164,7 +164,7 @@ def start_simulation_idle(device_count, sim_duration, idle_duration, clients):
                 records.append(record)
             batch_number += 1
             transmit(clients, records, batch_number, "idle", "N/A", "N/A", f"{idle_duration}")
-            time.sleep(random.uniform(0.1, 2))
+            time.sleep(random.uniform(2, 5))
         else:
             remaining_idle = end_idle - (time.perf_counter() - start_time)
             time.sleep(remaining_idle)
